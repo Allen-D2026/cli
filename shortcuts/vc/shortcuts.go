@@ -21,5 +21,7 @@ func Shortcuts() []common.Shortcut {
 		VCMeetingMessageSend,
 		VCMeetingScreenshot,
 		VCMeetingCountdown,
+		VCMeetingParticipantMute,
+		VCMeetingParticipantUnmute,
 	}
 }
