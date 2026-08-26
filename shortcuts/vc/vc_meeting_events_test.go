@@ -292,6 +292,14 @@ func magicShareStartedEvent() map[string]interface{} {
 	}
 }
 
+func magicShareDetectedEvent() map[string]interface{} {
+	event := magicShareStartedEvent()
+	item := common.GetSlice(common.GetMap(event, "payload"), "magic_share_started_items")[0].(map[string]interface{})
+	item["share_id"] = "share-1"
+	item["start_reason"] = "share_detected"
+	return event
+}
+
 func documentContextChangedEvent(items []interface{}) map[string]interface{} {
 	return map[string]interface{}{
 		"event_id":   "event-document-context",
@@ -1056,6 +1064,26 @@ func TestMeetingEvents_ExecuteJSON_PrunesEmptySlices(t *testing.T) {
 	}
 	if !strings.Contains(out, `"message_type": 1`) {
 		t.Fatalf("json output should keep numeric fields: %s", out)
+	}
+}
+
+func TestMeetingEvents_ExecuteJSON_PreservesShareStartReason(t *testing.T) {
+	f, stdout, _, reg := cmdutil.TestFactory(t, defaultConfig())
+	reg.Register(meetingEventsStub([]interface{}{magicShareDetectedEvent()}, false, ""))
+	reg.Register(botInfoStub())
+
+	err := mountAndRun(t, VCMeetingEvents, []string{
+		"+meeting-events",
+		"--meeting-id", "7628568141510692381",
+		"--format", "json",
+		"--as", "bot",
+	}, f, stdout)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	reg.Verify(t)
+	if !strings.Contains(stdout.String(), `"start_reason": "share_detected"`) {
+		t.Fatalf("json output should preserve start_reason: %s", stdout.String())
 	}
 }
 
@@ -2013,6 +2041,11 @@ func TestMeetingEventSummary(t *testing.T) {
 		want  string
 	}{
 		{
+			name:  "current share detected",
+			event: magicShareDetectedEvent(),
+			want:  "share share-1 active: 共享文档",
+		},
+		{
 			name: "participant joined count",
 			event: map[string]interface{}{
 				"event_type": "participant_joined",
@@ -2057,6 +2090,18 @@ func TestMeetingEventSummary(t *testing.T) {
 				t.Fatalf("meetingEventSummary() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestMagicShareDetectedEntries(t *testing.T) {
+	payload := common.GetMap(magicShareDetectedEvent(), "payload")
+	sequence := 0
+	entries := magicShareStartedEntries(payload, time.Time{}, false, &sequence)
+	if len(entries) != 1 {
+		t.Fatalf("entries len = %d, want 1", len(entries))
+	}
+	if got, want := entries[0].description, "正在共享「共享文档」"; got != want {
+		t.Fatalf("description = %q, want %q", got, want)
 	}
 }
 

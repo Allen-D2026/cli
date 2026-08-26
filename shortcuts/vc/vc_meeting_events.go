@@ -1278,9 +1278,17 @@ func magicShareStartedEntries(payload map[string]interface{}, fallbackTime time.
 		}
 		title := strings.TrimSpace(common.GetString(common.GetMap(item, "share_doc"), "title"))
 		url := strings.TrimSpace(common.GetString(common.GetMap(item, "share_doc"), "url"))
+		detected := common.GetString(item, "start_reason") == "share_detected"
 		description := "开始共享内容"
+		if detected {
+			description = "正在共享内容"
+		}
 		if title != "" {
-			description = fmt.Sprintf("开始共享「%s」", title)
+			if detected {
+				description = fmt.Sprintf("正在共享「%s」", title)
+			} else {
+				description = fmt.Sprintf("开始共享「%s」", title)
+			}
 		}
 		var details []string
 		if url != "" {
@@ -1615,6 +1623,18 @@ func magicShareStartedSummary(payload map[string]interface{}) string {
 	item := firstSliceMap(payload, "magic_share_started_items")
 	shareID := common.GetString(item, "share_id")
 	title := common.GetString(common.GetMap(item, "share_doc"), "title")
+	if common.GetString(item, "start_reason") == "share_detected" {
+		switch {
+		case shareID != "" && title != "":
+			return fmt.Sprintf("share %s active: %s", shareID, title)
+		case shareID != "":
+			return fmt.Sprintf("share %s active", shareID)
+		case title != "":
+			return fmt.Sprintf("share active: %s", title)
+		default:
+			return "share active"
+		}
+	}
 	switch {
 	case shareID != "" && title != "":
 		return fmt.Sprintf("share %s started: %s", shareID, title)
