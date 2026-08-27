@@ -431,6 +431,9 @@ func parseDriveImportStatus(ticket string, data map[string]interface{}) driveImp
 // pollDriveImportTask waits for the import to finish within a bounded window
 // and returns the last observed status for resume-on-timeout flows.
 func pollDriveImportTask(runtime *common.RuntimeContext, ticket string) (driveImportStatus, bool, error) {
+	stopSpinner := runtime.StartSpinner("Waiting for Drive import task")
+	defer stopSpinner()
+
 	lastStatus := driveImportStatus{Ticket: ticket}
 	var lastErr error
 	hadSuccessfulPoll := false
@@ -458,7 +461,12 @@ func pollDriveImportTask(runtime *common.RuntimeContext, ticket string) (driveIm
 		}
 	}
 	if !hadSuccessfulPoll && lastErr != nil {
-		return lastStatus, false, lastErr
+		hint := fmt.Sprintf(
+			"the import task was created but every status poll failed (ticket=%s)\nretry status lookup with: %s",
+			ticket,
+			driveImportTaskResultCommand(ticket),
+		)
+		return lastStatus, false, appendDriveRecoveryHint(lastErr, hint)
 	}
 
 	return lastStatus, false, nil

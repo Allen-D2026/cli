@@ -138,6 +138,9 @@ func parseDriveTaskCheckStatus(taskID string, data map[string]interface{}) drive
 // and returns the last seen status so callers can emit a follow-up command
 // when needed.
 func pollDriveTaskCheck(runtime *common.RuntimeContext, taskID string) (driveTaskCheckStatus, bool, error) {
+	stopSpinner := runtime.StartSpinner("Waiting for Drive task")
+	defer stopSpinner()
+
 	lastStatus := driveTaskCheckStatus{TaskID: taskID}
 	var (
 		seenStatus bool
@@ -166,7 +169,12 @@ func pollDriveTaskCheck(runtime *common.RuntimeContext, taskID string) (driveTas
 	}
 
 	if !seenStatus && lastErr != nil {
-		return driveTaskCheckStatus{}, false, lastErr
+		hint := fmt.Sprintf(
+			"the Drive task was created but every status poll failed (task_id=%s)\nretry status lookup with: %s",
+			taskID,
+			driveTaskCheckResultCommand(taskID, string(runtime.As())),
+		)
+		return driveTaskCheckStatus{}, false, appendDriveRecoveryHint(lastErr, hint)
 	}
 
 	return lastStatus, false, nil

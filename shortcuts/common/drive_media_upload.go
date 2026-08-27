@@ -153,6 +153,9 @@ func UploadDriveMediaMultipartTyped(runtime *RuntimeContext, cfg DriveMediaMulti
 	if err != nil {
 		return "", fileevent.ReportUploadError(runtime, err, meta)
 	}
+	stopSpinner := runtime.StartSpinner("Uploading multipart media")
+	defer stopSpinner()
+
 	meta.APIPath = driveMediaUploadPartPath
 	if err = uploadDriveMediaMultipartPartsTyped(runtime, cfg, session); err != nil {
 		return "", fileevent.ReportUploadError(runtime, err, meta)

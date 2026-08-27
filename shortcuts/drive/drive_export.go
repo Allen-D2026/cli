@@ -276,6 +276,8 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 	}
 	spec = resolvedSpec
 	wikiResolution = resolution
+	stopSpinner := runtime.StartSpinner("Waiting for Drive export task")
+	defer stopSpinner()
 
 	var lastStatus driveExportStatus
 	var lastPollErr error
@@ -308,6 +310,7 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 		hasObservedStatus = true
 
 		if status.Ready() {
+			stopSpinner()
 
 			// Export-only mode: caller wants the ready file token / metadata but
 			// no local download (e.g. sheets +workbook-export without an output
@@ -359,6 +362,7 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 		}
 
 	}
+	stopSpinner()
 
 	nextCommand := driveExportTaskResultCommand(ticket, spec.Token)
 	if !hasObservedStatus && lastPollErr != nil {

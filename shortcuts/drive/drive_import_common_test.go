@@ -294,7 +294,8 @@ func TestDriveImportFailureErrorLeavesOtherFailuresUnchanged(t *testing.T) {
 }
 
 func TestDriveImportTimeoutReturnsFollowUpCommand(t *testing.T) {
-	f, stdout, _, reg := cmdutil.TestFactory(t, driveTestConfig())
+	f, stdout, stderr, reg := cmdutil.TestFactory(t, driveTestConfig())
+	f.IOStreams.StderrIsTerminal = true
 	reg.Register(&httpmock.Stub{
 		Method: "POST",
 		URL:    "/open-apis/drive/v1/medias/upload_all",
@@ -357,6 +358,77 @@ func TestDriveImportTimeoutReturnsFollowUpCommand(t *testing.T) {
 	}
 	if bytes.Contains(stdout.Bytes(), []byte(`"permission_grant"`)) {
 		t.Fatalf("stdout should not include permission_grant before import is ready: %s", stdout.String())
+	}
+	assertDriveTTYSpinner(t, stderr, "Waiting for Drive import task")
+}
+
+func TestDriveImportAllPollsFailPreservesTicketAndRecoveryCommand(t *testing.T) {
+	f, stdout, stderr, reg := cmdutil.TestFactory(t, driveTestConfig())
+
+	reg.Register(&httpmock.Stub{
+		Method: "POST",
+		URL:    "/open-apis/drive/v1/medias/upload_all",
+		Body: map[string]interface{}{
+			"code": 0,
+			"data": map[string]interface{}{"file_token": "file_poll_failure"},
+		},
+	})
+	reg.Register(&httpmock.Stub{
+		Method: "POST",
+		URL:    "/open-apis/drive/v1/import_tasks",
+		Body: map[string]interface{}{
+			"code": 0,
+			"data": map[string]interface{}{"ticket": "tk_poll_failure"},
+		},
+	})
+	reg.Register(&httpmock.Stub{
+		Method: "GET",
+		URL:    "/open-apis/drive/v1/import_tasks/tk_poll_failure",
+		Body:   map[string]interface{}{"code": 1061001, "msg": "temporary status failure"},
+	})
+
+	tmpDir := t.TempDir()
+	withDriveWorkingDir(t, tmpDir)
+	if err := os.WriteFile("data.xlsx", []byte("fake-xlsx"), 0644); err != nil {
+		t.Fatalf("WriteFile() error: %v", err)
+	}
+
+	prevAttempts, prevInterval := driveImportPollAttempts, driveImportPollInterval
+	driveImportPollAttempts, driveImportPollInterval = 1, 0
+	t.Cleanup(func() {
+		driveImportPollAttempts, driveImportPollInterval = prevAttempts, prevInterval
+	})
+
+	err := mountAndRunDrive(t, DriveImport, []string{
+		"+import",
+		"--file", "data.xlsx",
+		"--type", "sheet",
+		"--as", "bot",
+	}, f, stdout)
+	if err == nil {
+		t.Fatal("expected persistent poll error, got nil")
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("stdout = %q, want empty on persistent poll error", stdout.String())
+	}
+	if stderr.Len() != 0 {
+		t.Fatalf("stderr = %q, want recovery in typed error only", stderr.String())
+	}
+
+	problem, ok := errs.ProblemOf(err)
+	if !ok {
+		t.Fatalf("expected typed error, got %T: %v", err, err)
+	}
+	if problem.Code != 1061001 {
+		t.Fatalf("code = %d, want preserved upstream code 1061001", problem.Code)
+	}
+	for _, want := range []string{
+		"ticket=tk_poll_failure",
+		"lark-cli drive +task_result --scenario import --ticket tk_poll_failure",
+	} {
+		if !strings.Contains(problem.Hint, want) {
+			t.Fatalf("hint = %q, want %q", problem.Hint, want)
+		}
 	}
 }
 
