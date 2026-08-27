@@ -141,8 +141,6 @@ func RunImport(ctx context.Context, runtime *common.RuntimeContext, p ImportPara
 		return uploadErr
 	}
 
-	fmt.Fprintf(runtime.IO().ErrOut, "Creating import task for %s as %s...\n", spec.TargetFileName(), spec.DocType)
-
 	// Step 2: Create import task
 	ticket, err := createDriveImportTask(runtime, spec, fileToken)
 	if err != nil {
@@ -150,7 +148,6 @@ func RunImport(ctx context.Context, runtime *common.RuntimeContext, p ImportPara
 	}
 
 	// Step 3: Poll task
-	fmt.Fprintf(runtime.IO().ErrOut, "Polling import task %s...\n", ticket)
 
 	status, ready, err := pollDriveImportTask(runtime, ticket)
 	if err != nil {
@@ -188,7 +185,6 @@ func RunImport(ctx context.Context, runtime *common.RuntimeContext, p ImportPara
 	}
 	if !ready {
 		nextCommand := driveImportTaskResultCommand(ticket)
-		fmt.Fprintf(runtime.IO().ErrOut, "Import task is still in progress. Continue with: %s\n", nextCommand)
 		out["timed_out"] = true
 		out["next_command"] = nextCommand
 	}

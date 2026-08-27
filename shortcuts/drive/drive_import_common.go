@@ -141,7 +141,6 @@ func uploadMediaForImport(ctx context.Context, runtime *common.RuntimeContext, s
 	}
 
 	if fileSize <= common.MaxDriveMediaUploadSinglePartSize {
-		fmt.Fprintf(runtime.IO().ErrOut, "Uploading media for import: %s (%s)\n", fileName, common.FormatSize(fileSize))
 		// upload_all for import works without parent_node; omitting it preserves
 		// the existing root-level import staging behavior.
 		return common.UploadDriveMediaAllTyped(runtime, common.DriveMediaUploadAllConfig{
@@ -153,7 +152,6 @@ func uploadMediaForImport(ctx context.Context, runtime *common.RuntimeContext, s
 		})
 	}
 
-	fmt.Fprintf(runtime.IO().ErrOut, "Uploading media for import via multipart upload: %s (%s)\n", fileName, common.FormatSize(fileSize))
 	// upload_prepare is stricter than upload_all here and expects parent_node to
 	// be sent explicitly, even when import uses the implicit root staging area.
 	return common.UploadDriveMediaMultipartTyped(runtime, common.DriveMediaMultipartUploadConfig{
@@ -445,7 +443,6 @@ func pollDriveImportTask(runtime *common.RuntimeContext, ticket string) (driveIm
 		if err != nil {
 			lastErr = err
 			// Log the error but continue polling.
-			fmt.Fprintf(runtime.IO().ErrOut, "Import status attempt %d/%d failed: %v\n", attempt, driveImportPollAttempts, err)
 			continue
 		}
 		lastStatus = status
@@ -454,7 +451,6 @@ func pollDriveImportTask(runtime *common.RuntimeContext, ticket string) (driveIm
 		// Stop immediately on terminal states and otherwise return the last known
 		// status so the caller can expose a follow-up command on timeout.
 		if status.Ready() {
-			fmt.Fprintf(runtime.IO().ErrOut, "Import completed successfully.\n")
 			return status, true, nil
 		}
 		if status.Failed() {

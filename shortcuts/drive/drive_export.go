@@ -219,7 +219,6 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 			spec = resolvedSpec
 			wikiResolution = resolution
 		}
-		fmt.Fprintf(runtime.IO().ErrOut, "Exporting docx as markdown: %s\n", common.MaskToken(spec.Token))
 		apiPath := fmt.Sprintf("/open-apis/docs_ai/v1/documents/%s/fetch", validate.EncodePathSegment(spec.Token))
 		data, err := runtime.CallAPITyped(
 			"POST",
@@ -277,7 +276,6 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 	}
 	spec = resolvedSpec
 	wikiResolution = resolution
-	fmt.Fprintf(runtime.IO().ErrOut, "Created export task: %s\n", ticket)
 
 	var lastStatus driveExportStatus
 	var lastPollErr error
@@ -304,14 +302,12 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 			// Treat polling failures as transient so short-lived backend hiccups
 			// do not immediately fail an otherwise healthy export task.
 			lastPollErr = err
-			fmt.Fprintf(runtime.IO().ErrOut, "Export status attempt %d/%d failed: %v\n", attempt, driveExportPollAttempts, err)
 			continue
 		}
 		lastStatus = status
 		hasObservedStatus = true
 
 		if status.Ready() {
-			fmt.Fprintf(runtime.IO().ErrOut, "Export task completed: %s\n", common.MaskToken(status.FileToken))
 
 			// Export-only mode: caller wants the ready file token / metadata but
 			// no local download (e.g. sheets +workbook-export without an output
@@ -362,7 +358,6 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 			return errs.NewAPIError(errs.SubtypeServerError, "export task failed: %s (ticket=%s)", msg, ticket)
 		}
 
-		fmt.Fprintf(runtime.IO().ErrOut, "Export status %d/%d: %s\n", attempt, driveExportPollAttempts, status.StatusLabel())
 	}
 
 	nextCommand := driveExportTaskResultCommand(ticket, spec.Token)
@@ -401,7 +396,6 @@ func RunExport(ctx context.Context, runtime *common.RuntimeContext, p ExportPara
 		result["file_name"] = ensureExportFileExtension(sanitizeExportFileName(preferredFileName, spec.Token), spec.FileExtension)
 	}
 	runtime.Out(annotateDriveExportWikiOutput(result, wikiResolution), nil)
-	fmt.Fprintf(runtime.IO().ErrOut, "Export task is still in progress. Continue with: %s\n", nextCommand)
 	return nil
 }
 
